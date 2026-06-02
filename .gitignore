@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# large raw downloads (fetched by download_gfa.py / build_spatial.py)
+data_gfa/
+derived/worldpop_rus_2020_1km.tif
+derived/SHP_ignitions.zip
+
+# local outputs
+*.joblib
+*.log
