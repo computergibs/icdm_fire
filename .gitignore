@@ -9,4 +9,5 @@ derived/SHP_ignitions.zip
 
 # local outputs
 *.joblib
+!open_svo_lgbm.joblib
 *.log

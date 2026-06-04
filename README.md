@@ -47,7 +47,8 @@ requirements.txt
 
 ```
 pip install -r requirements.txt
-python train_open_benchmark.py
+python train_open_benchmark.py            # train + evaluate over five seeds
+python train_open_benchmark.py --save open_svo_lgbm.joblib   # also save the model
 ```
 
 The repository ships the assembled inputs under `derived/` (including a
@@ -55,11 +56,21 @@ pre-filtered CSV of Global Fire Atlas ignitions for the region), so the
 benchmark runs out of the box. To rebuild any input from its public source, use
 the `builders/` scripts and `download_gfa.py`.
 
+A trained model (first seed) is included as `open_svo_lgbm.joblib` — a dict with
+the fitted `preprocessor`, the `model`, and the `features`. Load and apply it
+with:
+
+```python
+import joblib
+b = joblib.load("open_svo_lgbm.joblib")
+proba = b["model"].predict_proba(b["preprocessor"].transform(X[b["features"]]))[:, 1]
+```
+
 ## Result
 
 Chronological split: train 2012--2021, validate 2022, test 2023, averaged over
-five seeds. The fully open pipeline reaches **test-2023 ROC-AUC = 0.717 +/-
-0.021**, well above chance. This is a standalone open benchmark, not a
+five seeds. The fully open pipeline reaches **test-2023 ROC-AUC = 0.730 +/-
+0.025**, well above chance. This is a standalone open benchmark, not a
 reproduction of the deployed system's operational score: the open fire labels
 differ in source and semantics from the operational fire log.
 

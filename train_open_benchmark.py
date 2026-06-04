@@ -14,10 +14,12 @@ Usage:
     python train_open_benchmark.py
 """
 
+import argparse
 import glob
 import os
 import warnings
 
+import joblib
 import numpy as np
 import pandas as pd
 import geopandas as gpd
@@ -159,7 +161,7 @@ def make_panel(fires, meteo, cells, seed):
     return panel
 
 
-def evaluate(panel, seed):
+def fit_and_score(panel, seed):
     feats = [c for c in NUM_FEATURES if c in panel.columns]
     train = panel[panel["year"].isin(TRAIN_YEARS)]
     val = panel[panel["year"].isin(VAL_YEARS)]
@@ -196,27 +198,38 @@ def evaluate(panel, seed):
     model = LGBMClassifier(**best).fit(np.vstack([x_train, x_val]),
                                        np.concatenate([y_train, y_val]))
     proba = model.predict_proba(x_test)[:, 1]
-    return roc_auc_score(y_test, proba), average_precision_score(y_test, proba)
+    metrics = roc_auc_score(y_test, proba), average_precision_score(y_test, proba)
+    bundle = {"preprocessor": pre, "model": model, "features": feats, "seed": seed}
+    return metrics, bundle
 
 
-def main():
+def main(save_path=None):
     fires = load_labels()
     meteo = load_meteo()
     cells = load_static()
     print(f"labels {len(fires)} fires, {len(cells)} cells, {len(NUM_FEATURES)} features")
 
-    roc, pr = [], []
+    roc, pr, bundles = [], [], []
     for seed in SEEDS:
         panel = make_panel(fires, meteo, cells, seed)
-        r, p = evaluate(panel, seed)
+        (r, p), bundle = fit_and_score(panel, seed)
         roc.append(r)
         pr.append(p)
+        bundles.append(bundle)
         print(f"seed {seed:>3}: test-2023 ROC-AUC {r:.3f}  PR-AUC {p:.3f}")
 
     roc, pr = np.array(roc), np.array(pr)
     print(f"\nROC-AUC {roc.mean():.3f} +/- {roc.std(ddof=1):.3f}")
     print(f"PR-AUC  {pr.mean():.3f} +/- {pr.std(ddof=1):.3f}")
 
+    if save_path:
+        joblib.dump(bundles[0], save_path)
+        print(f"saved model (seed {bundles[0]['seed']}) -> {save_path}")
+
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Open SVO fire-risk benchmark.")
+    parser.add_argument("--save", metavar="PATH",
+                        help="save the first-seed model (preprocessor + LightGBM) to PATH")
+    args = parser.parse_args()
+    main(save_path=args.save)
